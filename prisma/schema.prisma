@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider  = "postgresql"
+}
+
+model Profile {
+  id        String   @id @default(cuid())
+  name      String
+  avatarUrl String?
+  color     String   @default("#e53935")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ratings   AnimeRating[]
+  progress  EpisodeProgress[]
+
+  @@index([createdAt])
+  @@map("profiles")
+}
+
+model Anime {
+  id          String   @id @default(cuid())
+  tmdbId      Int      @unique
+  kind        AnimeKind
+  title       String
+  originalTitle String?
+  overview    String?
+  posterPath  String?
+  backdropPath String?
+  releaseDate DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  seasons     AnimeSeason[]
+  ratings     AnimeRating[]
+
+  @@index([title])
+  @@index([kind, releaseDate])
+  @@map("anime")
+}
+
+enum AnimeKind {
+  SERIES
+  MOVIE
+}
+
+model AnimeSeason {
+  id          String   @id @default(cuid())
+  animeId     String
+  tmdbId      Int
+  seasonNumber Int
+  name        String
+  episodeCount Int?
+  anime       Anime @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  episodes    AnimeEpisode[]
+
+  @@unique([animeId, seasonNumber])
+  @@unique([tmdbId])
+  @@map("anime_seasons")
+}
+
+model AnimeEpisode {
+  id           String   @id @default(cuid())
+  seasonId     String
+  tmdbId       Int
+  episodeNumber Int
+  name         String
+  airDate      DateTime?
+  season       AnimeSeason @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  progress     EpisodeProgress[]
+
+  @@unique([seasonId, episodeNumber])
+  @@unique([tmdbId])
+  @@map("anime_episodes")
+}
+
+model AnimeRating {
+  id        String   @id @default(cuid())
+  animeId   String
+  profileId String
+  rating    Decimal  @db.Decimal(3, 1)
+  review    String?
+  updatedAt DateTime @updatedAt
+  anime     Anime @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([animeId, profileId])
+  @@index([profileId, updatedAt])
+  @@map("anime_ratings")
+}
+
+model EpisodeProgress {
+  id          String   @id @default(cuid())
+  episodeId   String
+  profileId   String
+  watchedAt   DateTime @default(now())
+  episode     AnimeEpisode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  profile     Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([episodeId, profileId])
+  @@index([profileId, watchedAt])
+  @@map("episode_progress")
+}
